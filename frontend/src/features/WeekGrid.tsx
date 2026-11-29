@@ -6,6 +6,7 @@ import { groupColor, textOn } from '../colors';
 import { isEditable } from '../courseForm';
 import { axisBounds, courseSubject, dayOf, isPast, minutesOf, minutesOfHour, placeDay } from '../grid';
 import { ymd } from '../utils';
+import { capitalize, dateLocale } from '../locale';
 
 /** Hauteur d'une minute à l'écran : une heure = 64 px. */
 const PX_PER_MIN = 64 / 60;
@@ -45,7 +46,7 @@ const hhmm = (minutes: number) =>
  * RBS, étiquettes). Ex. deux cours de 08:00 à 09:00 le lundi → deux colonnes côte à côte.
  */
 export function WeekGrid({ days, showQuarterHours = true, actions, selection, courses, slots, teacherName, rbsName, subjectName, highlighted, highlightRef, onCreateAt, onMove }: Props) {
-  const { t, i18n } = useTranslation(['edt', 'common']);
+  const { t } = useTranslation(['edt', 'common']);
   const [openId, setOpenId] = useState<string | null>(null);
   const [hoverId, setHoverId] = useState<string | null>(null);
   // Glisser-déposer : cours saisi et minutes entre son début et le point de saisie (ex. saisi
@@ -68,7 +69,7 @@ export function WeekGrid({ days, showQuarterHours = true, actions, selection, co
   }, [courses]);
 
   const dayLabel = (d: Date) =>
-    d.toLocaleDateString(i18n.language || 'fr', { weekday: 'long', day: '2-digit', month: '2-digit' });
+    capitalize(d.toLocaleDateString(dateLocale(), { weekday: 'long', day: '2-digit', month: '2-digit' }));
 
   return (
     <div style={{ overflowX: 'auto' }}>

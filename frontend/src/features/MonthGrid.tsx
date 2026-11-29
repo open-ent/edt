@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
-import { useTranslation } from 'react-i18next';
 
 import type { Course } from '../api';
 import { groupColor, textOn } from '../colors';
 import { courseSubject, dayOf, isPast, minutesOf } from '../grid';
 import { ymd } from '../utils';
 import { CourseActions, CourseDetails, CourseSelection } from './WeekGrid';
+import { capitalize, dateLocale } from '../locale';
 
 interface Props {
   /** Jours affichés, par semaines entières (14 en quinzaine, 28 à 42 en mois). */
@@ -31,7 +31,6 @@ const hhmm = (minutes: number) =>
  * Clic sur un cours → détail. Ex. quinzaine du 12/10 : deux rangées de sept jours.
  */
 export function MonthGrid({ days, columns = 7, month, courses, teacherName, rbsName, subjectName, actions, selection }: Props) {
-  const { i18n } = useTranslation(['edt', 'common']);
   const [openKey, setOpenKey] = useState<string | null>(null);
   // Survol : détail en lecture seule, comme l'infobulle AngularJS ; le clic l'ouvre avec ses actions.
   const [hoverKey, setHoverKey] = useState<string | null>(null);
@@ -45,7 +44,7 @@ export function MonthGrid({ days, columns = 7, month, courses, teacherName, rbsN
     return map;
   }, [courses]);
 
-  const weekdays = days.slice(0, columns).map((d) => d.toLocaleDateString(i18n.language || 'fr', { weekday: 'long' }));
+  const weekdays = days.slice(0, columns).map((d) => capitalize(d.toLocaleDateString(dateLocale(), { weekday: 'long' })));
 
   return (
     <div style={{ overflowX: 'auto' }}>

@@ -14,6 +14,7 @@ import { categoryLabel, freeAlternatives, localRequiredCategory, mismatchedResou
 import { useEdtContext } from '../hooks/useEdtContext';
 import { useTimetableState } from '../hooks/useTimetableState';
 import { ymd } from '../utils';
+import { dateLocale } from '../locale';
 
 /**
  * Création d'un cours ponctuel (route /create), mêmes champs et mêmes règles que l'IHM AngularJS
@@ -273,7 +274,7 @@ export function CourseForm() {
     order: t('edt.form.error.order'),
     past: t('edt.form.error.past'),
   };
-  const dayName = (day: number) => new Date(2026, 9, 4 + day).toLocaleDateString('fr', { weekday: 'long' });
+  const dayName = (day: number) => new Date(2026, 9, 4 + day).toLocaleDateString(dateLocale(), { weekday: 'long' });
   const addLine = () => {
     const line: SeriesLine = { dayOfWeek: Number(lineDay), freeSchedule: draft.freeSchedule, startSlotId: draft.startSlotId, endSlotId: draft.endSlotId, startTime: draft.startTime, endTime: draft.endTime };
     setSeries((x) => ({ ...x, lines: [...x.lines, line] }));
@@ -310,7 +311,7 @@ export function CourseForm() {
       {editId && !initialized && <p role="status">{t('edt.form.edit.loading')}</p>}
       {move && (
         <div className="alert alert-info" role="status">
-          {t('edt.form.move.info', { 0: new Date(`${move.date}T12:00:00`).toLocaleDateString('fr', { weekday: 'long', day: 'numeric', month: 'long' }), 1: move.start, 2: move.end })}
+          {t('edt.form.move.info', { 0: new Date(`${move.date}T12:00:00`).toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long' }), 1: move.start, 2: move.end })}
         </div>
       )}
       {stored?.recurrence && <div className="alert alert-info" role="status">{t(serieMode ? 'edt.form.edit.series.info' : 'edt.form.edit.occurrence')}</div>}
@@ -457,7 +458,7 @@ export function CourseForm() {
           <p className="mb-12" role="status" style={{ fontSize: 14 }}>
             {t('edt.form.series.updated.count', { 0: seriesSlots.length })}{' '}
             <span className="text-muted">
-              {seriesSlots.slice(0, 4).map((x) => new Date(x.startAt).toLocaleDateString('fr', { day: '2-digit', month: '2-digit' })).join(', ')}
+              {seriesSlots.slice(0, 4).map((x) => new Date(x.startAt).toLocaleDateString(dateLocale(), { day: '2-digit', month: '2-digit' })).join(', ')}
               {seriesSlots.length > 4 ? '…' : ''}
             </span>
           </p>
@@ -490,7 +491,7 @@ export function CourseForm() {
               <p className="mt-8 mb-0" role="status" style={{ fontSize: 14 }}>
                 {t('edt.form.series.count', { 0: seriesSlots.length })}{' '}
                 <span className="text-muted">
-                  {seriesSlots.slice(0, 4).map((x) => new Date(x.startAt).toLocaleDateString('fr', { day: '2-digit', month: '2-digit' })).join(', ')}
+                  {seriesSlots.slice(0, 4).map((x) => new Date(x.startAt).toLocaleDateString(dateLocale(), { day: '2-digit', month: '2-digit' })).join(', ')}
                   {seriesSlots.length > 4 ? '…' : ''}
                 </span>
               </p>
@@ -546,7 +547,7 @@ export function CourseForm() {
                   {(busyDates[String(taken.id)] ?? []).length > 0 && seriesUi && (
                     <p className="mb-8">
                       {t('edt.form.room.busy.dates', {
-                        0: busyDates[String(taken.id)].map((d) => new Date(`${d}T12:00:00`).toLocaleDateString('fr', { day: '2-digit', month: '2-digit' })).join(', '),
+                        0: busyDates[String(taken.id)].map((d) => new Date(`${d}T12:00:00`).toLocaleDateString(dateLocale(), { day: '2-digit', month: '2-digit' })).join(', '),
                       })}
                     </p>
                   )}

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { api, StsReport } from '../api';
 import { useEdtContext } from '../hooks/useEdtContext';
+import { dateLocale } from '../locale';
 
 /** Date d'un rapport (MongoDb.now() renvoie { $date }), ex. « samedi 10 octobre 2026 à 09:14 ». */
 const reportDate = (r: StsReport, lang: string): string => {
@@ -21,7 +22,7 @@ const reportDate = (r: StsReport, lang: string): string => {
  * rapports des imports précédents, et accès à l'import EDT/UDT de la console d'administration.
  */
 export function AdminImport() {
-  const { t, i18n } = useTranslation(['edt', 'common']);
+  const { t } = useTranslation(['edt', 'common']);
   const ctx = useEdtContext();
   const qc = useQueryClient();
   const structureId = ctx.structure?.id ?? '';
@@ -86,7 +87,7 @@ export function AdminImport() {
           {(reportsQuery.data ?? []).map((r, i) => (
             <li key={i}>
               <button type="button" className="btn btn-link p-0" style={{ color: '#1a5fb4', textDecoration: 'underline' }} onClick={() => setShown(r.report)}>
-                {t('edt.sts.report.from')} {reportDate(r, i18n.language)}
+                {t('edt.sts.report.from')} {reportDate(r, dateLocale())}
               </button>
             </li>
           ))}

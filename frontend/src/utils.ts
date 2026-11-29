@@ -1,3 +1,5 @@
+import { capitalize, dateLocale } from './locale';
+
 /** Fonctions pures du module Emploi du temps (edt), testables. */
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -21,7 +23,6 @@ export function mondayOf(d: Date): Date {
   return addDays(r, -dow);
 }
 
-const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
 
 /**
  * Date serveur → Date locale. Le serveur renvoie « 2026-10-12 08:00:00 » (espace) : Chrome le lit,
@@ -29,12 +30,12 @@ const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dim
  */
 export const parseServerDate = (value: string): Date => new Date(value.replace(' ', 'T'));
 
-/** Libellé du jour d'une date ISO (« Lundi »…). '' si illisible. */
+/** Libellé du jour d'une date ISO dans la langue de la session (« Lundi », « Monday »…). '' si illisible. */
 export function dayLabel(iso?: string): string {
   if (!iso) return '';
   const d = parseServerDate(iso);
   if (Number.isNaN(d.getTime())) return '';
-  return JOURS[(d.getDay() + 6) % 7];
+  return capitalize(d.toLocaleDateString(dateLocale(), { weekday: 'long' }));
 }
 
 /** Heure « HH:MM » d'une date ISO. '' si illisible. */

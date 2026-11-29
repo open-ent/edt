@@ -9,10 +9,14 @@ import { Outlet } from 'react-router-dom';
 
 import { UiSwitchBanner } from '../features/UiSwitchBanner';
 import { TimetableStateProvider } from '../hooks/useTimetableState';
+import { setLanguage } from '../locale';
 
 /** Gabarit commun : bandeau ENT (Layout + AppHeader + fil d'Ariane) + contenu. */
 export function Root() {
-  const { currentApp, init } = useEdificeClient();
+  const { currentApp, currentLanguage, init } = useEdificeClient();
+  // Locale des dates = langue de la session (cf. locale.ts). Posée pendant le rendu, et non dans
+  // un effet : les écrans montés dessous formateraient sinon leurs premières dates en français.
+  setLanguage(currentLanguage);
   if (!init) return <LoadingScreen />;
 
   return (

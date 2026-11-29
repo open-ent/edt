@@ -21,11 +21,12 @@ import { useCalendarOptions } from '../hooks/useCalendarOptions';
 import { toggleSelected } from '../selection';
 import { dropTarget } from '../courseForm';
 import { courseSortKey, dayLabel, hhmm, ymd } from '../utils';
+import { dateLocale } from '../locale';
 
 
 /** Emploi du temps des classes, groupes et enseignants choisis : vue jour, semaine, quinzaine, mois ou liste. */
 export function Timetable() {
-  const { t, i18n } = useTranslation(['edt', 'common']);
+  const { t } = useTranslation(['edt', 'common']);
   const ctx = useEdtContext();
   const navigate = useNavigate();
   // Retour du formulaire : ressource RBS non réservée (créneau déjà pris), cf. CourseForm.
@@ -138,12 +139,12 @@ export function Timetable() {
   const slots = slotsQuery.data ?? [];
   const teacherName = (id: string) => teachersQuery.data?.find((x) => x.id === id)?.displayName;
 
-  const short = (d: Date) => d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
+  const short = (d: Date) => d.toLocaleDateString(dateLocale(), { day: '2-digit', month: '2-digit' });
   const periodLabel =
     mode === 'day'
-      ? anchor.toLocaleDateString('fr-FR', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })
+      ? anchor.toLocaleDateString(dateLocale(), { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })
       : mode === 'month'
-        ? anchor.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })
+        ? anchor.toLocaleDateString(dateLocale(), { month: 'long', year: 'numeric' })
         : t('edt.timetable.period.range', { 0: short(period.first), 1: short(period.last) });
   const startAt = ymd(period.first);
   const endAt = ymd(period.last);
@@ -227,7 +228,7 @@ export function Timetable() {
       }
     : undefined;
   const courseLabel = (c: Course) =>
-    `${courseSubject(c, (id) => subjectName.get(id))} — ${new Date(c.startDate.replace(' ', 'T')).toLocaleDateString(i18n.language || 'fr', { weekday: 'long', day: 'numeric', month: 'long' })} ${hhmm(c.startDate)}`;
+    `${courseSubject(c, (id) => subjectName.get(id))} — ${new Date(c.startDate.replace(' ', 'T')).toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long' })} ${hhmm(c.startDate)}`;
 
   if (ctx.ready && ctx.structures.length === 0) {
     return (
