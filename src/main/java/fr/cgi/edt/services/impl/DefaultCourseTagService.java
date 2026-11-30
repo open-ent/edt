@@ -104,7 +104,7 @@ public class DefaultCourseTagService implements CourseTagService {
     public Future<JsonObject> deleteCourseTag(String structureId, Number id) {
         Promise<JsonObject> promise = Promise.promise();
 
-        String query = "DELETE FROM " + EDT_SCHEMA + ".course_tag WHERE id = " + id + "RETURNING id AS id_deleted";
+        String query = "DELETE FROM " + EDT_SCHEMA + ".course_tag WHERE id = " + id + " RETURNING id AS id_deleted";
 
         sql.raw(query, SqlResult.validUniqueResultHandler(
                 FutureHelper.handlerEitherPromise(promise,
@@ -144,7 +144,7 @@ public class DefaultCourseTagService implements CourseTagService {
         Promise<JsonObject> promise = Promise.promise();
 
         String query = "UPDATE " + EDT_SCHEMA + ".course_tag SET is_hidden = ? WHERE structure_id = ? AND id = ?" +
-                "RETURNING id";
+                " RETURNING id";
 
         JsonArray params = new JsonArray()
                 .add(isHidden)
