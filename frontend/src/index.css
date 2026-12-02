@@ -1,13 +1,7 @@
-/* Bandeau de retour vers l'IHM AngularJS, pendant la cohabitation des deux interfaces.
-   Posé en bas de l'écran, hors du flux : il ne doit décaler aucune grille d'emploi du temps. */
-.edt-ui-switch {
-  position: fixed;
-  left: 50%;
-  bottom: 16px;
-  transform: translateX(-50%);
-  z-index: 1030;
-  width: min(640px, calc(100vw - 32px));
-  background: var(--openent-white, #fff);
+/* Le module ne sert plus que l'interface React : le Layout du socle ajoute encore le bouton de bascule
+   d'après l'adresse de la page (/edt figure dans sa liste), on le masque. */
+[data-ui-fab] {
+  display: none !important;
 }
 
 /* Entrée sélectionnée (onglets de navigation, sélecteurs de vue, boutons à bascule) : même bleu que dans Présences.

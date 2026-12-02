@@ -7,7 +7,6 @@ import {
 } from '@open-ent/react';
 import { Outlet } from 'react-router-dom';
 
-import { UiSwitchBanner } from '../features/UiSwitchBanner';
 import { TimetableStateProvider } from '../hooks/useTimetableState';
 import { setLanguage } from '../locale';
 
@@ -33,7 +32,6 @@ export function Root() {
           </div>
         </div>
       </Layout>
-      <UiSwitchBanner />
     </div>
   );
 }
