@@ -63,29 +63,61 @@ public class EdtNotifyService {
             recipients.remove(user.getUserId()); // ne pas se notifier soi-même
             if (recipients.isEmpty()) return;
 
-            final String lang = I18n.acceptLanguage(request);
-            final String host = Renders.getHost(request);
-            final String actionLabel = I18n.getInstance().translate("edt.course.action." + action, host, lang);
-            final JsonObject subject = course.getJsonObject("subject", new JsonObject());
-            final String subjectName = subject.getString("name", course.getString("subjectId", ""));
-
-            final JsonObject notifyParams = new JsonObject()
-                    .put("senderName", user.getUsername())
-                    .put("actionLabel", actionLabel)
-                    .put("subject", subjectName)
-                    .put("classes", joinClasses(classes))
-                    .put("date", formatDate(course.getString("startDate")))
-                    .put("resourceUri", "/edt")
-                    .put("pushNotif", new JsonObject()
-                            .put("title", "edt.push.notif.course.changed.title")
-                            .put("body", actionLabel + " " + subjectName));
-
-            try {
-                timeline.notifyTimeline(request, NOTIF_NAME, user, recipients, "", notifyParams);
-            } catch (Exception e) {
-                log.error("[EdtNotifyService] notifyTimeline failed", e);
-            }
+            resolveSubjectName(course, subjectName -> send(request, user, course, action, classes, recipients, subjectName));
         });
+    }
+
+    /**
+     * Nom de la matière à afficher : celui fourni avec le cours, sinon le libellé d'un cours exceptionnel
+     * (matière libre), sinon le libellé de la matière lu dans le graphe ; chaîne vide en dernier recours,
+     * jamais l'identifiant ni « null ».
+     */
+    private void resolveSubjectName(JsonObject course, java.util.function.Consumer<String> then) {
+        final JsonObject subject = course.getJsonObject("subject", new JsonObject());
+        for (String candidate : new String[]{subject.getString("name"), course.getString("subjectName"),
+                course.getString("exceptionnal")}) {
+            if (candidate != null && !candidate.trim().isEmpty()) {
+                then.accept(candidate.trim());
+                return;
+            }
+        }
+        final String subjectId = course.getString("subjectId");
+        if (subjectId == null || subjectId.trim().isEmpty()) {
+            then.accept("");
+            return;
+        }
+        neo4j.execute("MATCH (sub:Subject {id:$id}) RETURN sub.label AS label",
+                new JsonObject().put("id", subjectId), res -> {
+                    String label = "";
+                    final JsonArray result = res.body().getJsonArray("result");
+                    if ("ok".equals(res.body().getString("status")) && result != null && !result.isEmpty()) {
+                        final String l = result.getJsonObject(0).getString("label");
+                        if (l != null) label = l.trim();
+                    }
+                    then.accept(label);
+                });
+    }
+
+    private void send(HttpServerRequest request, UserInfos user, JsonObject course, String action, JsonArray classes,
+                      List<String> recipients, String subjectName) {
+        final String lang = I18n.acceptLanguage(request);
+        final String host = Renders.getHost(request);
+        final String actionLabel = I18n.getInstance().translate("edt.course.action." + action, host, lang);
+        final JsonObject notifyParams = new JsonObject()
+                .put("senderName", user.getUsername())
+                .put("actionLabel", actionLabel)
+                .put("subject", subjectName)
+                .put("classes", joinClasses(classes))
+                .put("date", formatDate(course.getString("startDate")))
+                .put("resourceUri", "/edt")
+                .put("pushNotif", new JsonObject()
+                        .put("title", "edt.push.notif.course.changed.title")
+                        .put("body", subjectName.isEmpty() ? actionLabel : actionLabel + " " + subjectName));
+        try {
+            timeline.notifyTimeline(request, NOTIF_NAME, user, recipients, "", notifyParams);
+        } catch (Exception e) {
+            log.error("[EdtNotifyService] notifyTimeline failed", e);
+        }
     }
 
     private static String joinClasses(JsonArray classes) {
