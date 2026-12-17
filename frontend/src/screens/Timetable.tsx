@@ -15,6 +15,7 @@ import { CourseActions, CourseSelection, WeekGrid } from '../features/WeekGrid';
 import { courseSubject, minutesOf } from '../grid';
 import { coursesFilter, effectiveGroupIds, EMPTY_SELECTION, Selection, toggleGroup } from '../filter';
 import { useEdtContext } from '../hooks/useEdtContext';
+import { pickChild, readCachedChild, readPreferredChild, rememberChild } from '../parentChild';
 import { useTimetableState } from '../hooks/useTimetableState';
 import { daysPerWeek, initialAnchor, periodOf, step, visibleDays, VIEW_MODES } from '../period';
 import { useCalendarOptions } from '../hooks/useCalendarOptions';
@@ -45,8 +46,23 @@ export function Timetable() {
       ),
     [childrenQuery.data],
   );
-  const [childId, setChildId] = useState('');
-  const child = children.find((c) => c.id === childId) ?? children[0];
+  // Enfant choisi ailleurs dans l'ENT (tableau de bord, cahier de textes…) : affiché d'office.
+  // Le choix fait ici est partagé à son tour (cf. parentChild.ts).
+  const [childId, setLocalChildId] = useState(() => (isRelative ? readCachedChild() ?? '' : ''));
+  const preferredQuery = useQuery({ queryKey: ['edt', 'shared-child'], queryFn: readPreferredChild, enabled: isRelative, staleTime: Infinity });
+  const followed = useRef(false);
+  useEffect(() => {
+    if (followed.current || !preferredQuery.isFetched || children.length === 0) return;
+    followed.current = true;
+    const wanted = preferredQuery.data?.childId;
+    if (wanted && children.some((c) => c.id === wanted)) setLocalChildId(wanted);
+  }, [preferredQuery.isFetched, preferredQuery.data, children]);
+  const setChildId = (id: string) => {
+    setLocalChildId(id);
+    const picked = children.find((c) => c.id === id);
+    rememberChild({ childId: id, structureId: picked?.structures?.[0]?.id });
+  };
+  const child = children.find((c) => c.id === pickChild(children, childId));
   const structureId = isRelative ? child?.structures?.[0]?.id ?? '' : ctx.structure?.id ?? '';
   // « Tous mes établissements » : créneaux et noms d'enseignants pris dans le premier établissement.
   const referenceStructureId = ctx.allStructures ? ctx.structures[0]?.id ?? '' : structureId;
