@@ -405,5 +405,8 @@
   "edt.holidays.zone.unknown": "L'académie de l'établissement n'est pas connue : choisissez sa zone.",
   "edt.holidays.zone.reset": "Revenir à la zone de l'académie ([[0]])",
   "edt.holidays.zone.reset.done": "Zone de l'académie rétablie, vacances mises à jour.",
-  "edt.holidays.auto": "Les vacances et jours fériés de la zone sont mis à jour automatiquement chaque semaine. Les exclusions saisies par l'établissement sont conservées."
+  "edt.holidays.auto": "Les vacances et jours fériés de la zone sont mis à jour automatiquement chaque semaine. Les exclusions saisies par l'établissement sont conservées.",
+  "edt.ical.export": "Exporter (.ics)",
+  "edt.ical.error": "L'export de l'emploi du temps a échoué. Réessayez plus tard.",
+  "edt.ical.error.forbidden": "Vous n'avez pas le droit d'exporter cet emploi du temps."
 }

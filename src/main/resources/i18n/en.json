@@ -405,5 +405,8 @@
   "edt.holidays.zone.unknown": "The school's academy is unknown: choose its zone.",
   "edt.holidays.zone.reset": "Back to the academy zone ([[0]])",
   "edt.holidays.zone.reset.done": "Academy zone restored, holidays updated.",
-  "edt.holidays.auto": "The zone's school and public holidays are updated automatically every week. Closures entered by the school are kept."
+  "edt.holidays.auto": "The zone's school and public holidays are updated automatically every week. Closures entered by the school are kept.",
+  "edt.ical.export": "Export (.ics)",
+  "edt.ical.error": "The timetable export failed. Please try again later.",
+  "edt.ical.error.forbidden": "You are not allowed to export this timetable."
 }

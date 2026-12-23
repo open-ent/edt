@@ -227,6 +227,23 @@ export function Timetable() {
         },
       }
     : undefined;
+  // Export iCalendar de la période affichée : l'enfant choisi pour un parent, soi-même sinon.
+  const [icalBusy, setIcalBusy] = useState(false);
+  const [icalError, setIcalError] = useState('');
+  const exportIcal = () => {
+    setIcalBusy(true);
+    setIcalError('');
+    api
+      .downloadIcal(structureId, startAt, endAt, isRelative ? child?.id : undefined)
+      .catch((e: Error) =>
+        setIcalError(
+          e.message === '403'
+            ? t('edt.ical.error.forbidden', { defaultValue: "Vous n'avez pas le droit d'exporter cet emploi du temps." })
+            : t('edt.ical.error', { defaultValue: "L'export de l'emploi du temps a échoué. Réessayez plus tard." }),
+        ),
+      )
+      .finally(() => setIcalBusy(false));
+  };
   const courseLabel = (c: Course) =>
     `${courseSubject(c, (id) => subjectName.get(id))} — ${new Date(c.startDate.replace(' ', 'T')).toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long' })} ${hhmm(c.startDate)}`;
 
@@ -355,6 +372,17 @@ export function Timetable() {
           />
           <span className="text-muted" data-testid="edt-period" style={{ minWidth: 150 }}>{periodLabel}</span>
         </div>
+        {!ctx.allStructures && structureId && (
+          <button
+            type="button"
+            className="btn btn-secondary"
+            data-testid="edt-ical-export"
+            disabled={icalBusy}
+            onClick={exportIcal}
+          >
+            {t('edt.ical.export', { defaultValue: 'Exporter (.ics)' })}
+          </button>
+        )}
         <div className="btn-group" role="group" aria-label={t('edt.view', { defaultValue: 'Affichage' })}>
           {VIEW_MODES.map((m) => (
             <button
@@ -398,6 +426,10 @@ export function Timetable() {
           </>
         )}
       </div>
+
+      {icalError && (
+        <div className="alert alert-danger" role="alert" data-testid="edt-ical-error">{icalError}</div>
+      )}
 
       {hasSelection && view === 'grid' && actions && (
         <div className="mb-12">

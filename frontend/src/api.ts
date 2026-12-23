@@ -177,6 +177,31 @@ export const getCourses = async (
     }),
   );
 
+/**
+ * Adresse de l'export iCalendar (.ics) d'une période « AAAA-MM-JJ ».
+ * Ex. icalUrl('s1', '2025-09-01', '2025-09-07', 'e1') → "/edt/ical?structureId=s1&start=2025-09-01&end=2025-09-07&studentId=e1".
+ * `studentId` : l'enfant d'un parent ; absent = son propre emploi du temps.
+ */
+export const icalUrl = (structureId: string, start: string, end: string, studentId?: string): string => {
+  const params = new URLSearchParams({ structureId, start, end });
+  if (studentId) params.set('studentId', studentId);
+  return `/edt/ical?${params.toString()}`;
+};
+
+/** Télécharge le fichier .ics de la période ; lève une erreur portant le code HTTP si le serveur refuse (ex. « 403 »). */
+export const downloadIcal = async (structureId: string, start: string, end: string, studentId?: string): Promise<void> => {
+  const res = await fetch(icalUrl(structureId, start, end, studentId), base);
+  if (!res.ok) throw new Error(String(res.status));
+  const url = URL.createObjectURL(await res.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'emploi-du-temps.ics';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+};
+
 /** Ressources RBS de l'établissement, par identifiant, ex. { 12: "Salle 201" }. */
 export const getRbsResources = async (structureId: string): Promise<Map<number, string>> => {
   const body = await json<{ resources?: Array<{ id: number; name: string }> }>(
@@ -607,6 +632,7 @@ export const api = {
   getSubGroups,
   getTeachers,
   getCourses,
+  downloadIcal,
   getRbsResources,
   getChildren,
   searchTeachers,
