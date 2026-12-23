@@ -30,8 +30,16 @@
         <entCoreLibsVersion>6.16.14-patched</entCoreLibsVersion>
         <toolsVersion>2.0.0-final</toolsVersion>
         <vertxCronTimerVersion>3.0.0</vertxCronTimerVersion>
+        <ical4jVersion>3.2.10</ical4jVersion>
     </properties>
     <dependencies>
+        <!-- Test seulement : relecture du fichier .ics produit (le sérialiseur n'en dépend pas) -->
+        <dependency>
+            <groupId>org.mnode.ical4j</groupId>
+            <artifactId>ical4j</artifactId>
+            <version>${ical4jVersion}</version>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>io.vertx</groupId>
             <artifactId>vertx-core</artifactId>

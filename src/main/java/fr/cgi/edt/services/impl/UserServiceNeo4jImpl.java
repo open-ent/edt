@@ -81,4 +81,37 @@ public class UserServiceNeo4jImpl implements UserService {
             child.remove("structuresInfo");
         });
     }
+
+    @Override
+    public void getAudience(String userId, Handler<Either<String, JsonObject>> handler) {
+        // Classes de l'élève (via son groupe de profil) + groupes fonctionnels et manuels.
+        final String query = "MATCH (u:User {id:$userId}) " +
+                "OPTIONAL MATCH (u)-[:IN]->(:ProfileGroup)-[:DEPENDS]->(c:Class) " +
+                "WITH u, collect(DISTINCT {id: c.id, externalId: c.externalId, name: c.name}) AS classes " +
+                "OPTIONAL MATCH (u)-[:IN]->(g:Group) WHERE g:FunctionalGroup OR g:ManualGroup " +
+                "RETURN classes, collect(DISTINCT {id: g.id, externalId: g.externalId, name: g.name}) AS groups";
+        Neo4j.getInstance().execute(query, new JsonObject().put("userId", userId), Neo4jResult.validUniqueResultHandler(event -> {
+            if (event.isLeft()) {
+                log.error("[EDT@UserServiceNeo4jImpl::getAudience] " + event.left().getValue());
+                handler.handle(new Either.Left<>(event.left().getValue()));
+                return;
+            }
+            final JsonObject row = event.right().getValue();
+            final JsonArray ids = new JsonArray();
+            final JsonArray externalIds = new JsonArray();
+            final JsonArray names = new JsonArray();
+            for (String key : new String[]{"classes", "groups"}) {
+                final JsonArray items = row.getJsonArray(key, new JsonArray());
+                for (int i = 0; i < items.size(); i++) {
+                    final JsonObject item = items.getJsonObject(i);
+                    if (item.getString("id") == null) continue; // un OPTIONAL MATCH vide donne un élément nul
+                    ids.add(item.getString("id"));
+                    if (item.getString("externalId") != null) externalIds.add(item.getString("externalId"));
+                    if (item.getString("name") != null) names.add(item.getString("name"));
+                }
+            }
+            handler.handle(new Either.Right<>(new JsonObject()
+                    .put("groupIds", ids).put("groupExternalIds", externalIds).put("groupNames", names)));
+        }));
+    }
 }

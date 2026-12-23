@@ -1,7 +1,16 @@
 package fr.cgi.edt.controllers;
 
 
+import fr.cgi.edt.ical.IcalSerializer;
 import fr.cgi.edt.security.EdtAccessIfMyStructure;
+import fr.cgi.edt.security.IcalAccess;
+import fr.cgi.edt.services.UserService;
+import fr.cgi.edt.services.impl.UserServiceNeo4jImpl;
+import org.entcore.common.user.UserInfos;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
 import fr.cgi.edt.utils.DateHelper;
 import java.util.List;
 import java.util.ArrayList;
@@ -36,9 +45,103 @@ import java.util.stream.Collectors;
 public class CourseController extends ControllerHelper {
 
     private final CourseService courseService;
+    private final UserService userService;
+    private final IcalAccess icalAccess;
+    /** Plage maximale d'un export : évite d'exporter des années entières d'un coup. */
+    static final long ICAL_MAX_DAYS = 366;
 
     public CourseController(EventBus eb, CourseService courseService) {
+        this(eb, courseService, new UserServiceNeo4jImpl());
+    }
+
+    CourseController(EventBus eb, CourseService courseService, UserService userService) {
         this.courseService = courseService;
+        this.userService = userService;
+        this.icalAccess = new IcalAccess(user -> {
+            final Promise<JsonArray> promise = Promise.promise();
+            userService.getChildrenInformation(user, result -> {
+                if (result.isRight()) promise.complete(result.right().getValue());
+                else promise.fail(result.left().getValue());
+            });
+            return promise.future();
+        });
+    }
+
+    /**
+     * Exporte l'emploi du temps au format iCalendar (.ics) pour un agenda externe.
+     * Paramètres : structureId, start et end (AAAA-MM-JJ, au plus 366 jours), studentId facultatif
+     * (un enfant, pour un parent). Ex. {@code /edt/ical?structureId=abc&start=2025-09-01&end=2025-09-07}.
+     * Réponses : 200 fichier ; 400 paramètres invalides ; 403 emploi du temps d'une autre personne.
+     */
+    @Get("/ical")
+    @ApiDoc("Export iCalendar (.ics) de son emploi du temps, ou de celui d'un de ses enfants.")
+    @SecuredAction(value = "", type = ActionType.AUTHENTICATED)
+    public void exportIcal(final HttpServerRequest request) {
+        final String structureId = request.getParam("structureId");
+        final String studentId = request.getParam("studentId");
+        final LocalDate start = parseDay(request.getParam("start"));
+        final LocalDate end = parseDay(request.getParam("end"));
+        if (structureId == null || structureId.isEmpty() || start == null || end == null || end.isBefore(start)
+                || ChronoUnit.DAYS.between(start, end) > ICAL_MAX_DAYS) {
+            badRequest(request);
+            return;
+        }
+        UserUtils.getUserInfos(eb, request, user -> {
+            if (user == null) {
+                unauthorized(request);
+                return;
+            }
+            icalAccess.authorize(user, structureId, studentId).onSuccess(allowed -> {
+                if (!allowed) {
+                    forbidden(request);
+                    return;
+                }
+                final boolean self = studentId == null || studentId.isEmpty() || studentId.equals(user.getUserId());
+                final boolean teaching = self && ("Teacher".equals(user.getType()) || "Personnel".equals(user.getType()));
+                if (teaching) {
+                    readAndSend(request, user, structureId, start, end,
+                            new JsonArray().add(user.getUserId()), new JsonArray(), new JsonArray(), new JsonArray());
+                    return;
+                }
+                userService.getAudience(self ? user.getUserId() : studentId, audience -> {
+                    if (audience.isLeft()) {
+                        renderError(request);
+                        return;
+                    }
+                    final JsonObject a = audience.right().getValue();
+                    readAndSend(request, user, structureId, start, end, new JsonArray(),
+                            a.getJsonArray("groupIds"), a.getJsonArray("groupExternalIds"), a.getJsonArray("groupNames"));
+                });
+            }).onFailure(err -> forbidden(request));
+        });
+    }
+
+    private void readAndSend(HttpServerRequest request, UserInfos user, String structureId, LocalDate start, LocalDate end,
+                             JsonArray teacherIds, JsonArray groupIds, JsonArray groupExternalIds, JsonArray groupNames) {
+        if (teacherIds.isEmpty() && groupIds.isEmpty()) {
+            // Aucun rattachement : fichier valide sans événement plutôt qu'une lecture non filtrée.
+            sendIcal(request, new JsonArray());
+            return;
+        }
+        courseService.getCourses(structureId, start.toString(), end.toString(), teacherIds, groupIds, groupExternalIds,
+                        groupNames, null, null, null, null, user)
+                .onSuccess(courses -> sendIcal(request, courses))
+                .onFailure(err -> renderError(request));
+    }
+
+    private void sendIcal(HttpServerRequest request, JsonArray courses) {
+        request.response()
+                .putHeader("Content-Type", "text/calendar; charset=utf-8")
+                .putHeader("Content-Disposition", "attachment; filename=emploi-du-temps.ics")
+                .end(IcalSerializer.serialize(courses, Instant.now()));
+    }
+
+    private static LocalDate parseDay(String value) {
+        try {
+            return value == null ? null : LocalDate.parse(value);
+        } catch (DateTimeParseException e) {
+            return null;
+        }
     }
 
     @Post("/structures/:structureId/common/courses/:startAt/:endAt")
