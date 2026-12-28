@@ -2,11 +2,14 @@ import { useTranslation } from 'react-i18next';
 
 import type { Group, Teacher } from '../api';
 import { groupColor, textOn } from '../colors';
-import { deselectAll, effectiveGroupIds, selectAll, Selection, SubGroups, toggleGroup, toggleTeacher } from '../filter';
+import { deselectAll, effectiveGroupIds, nestGroups, selectAll, Selection, SubGroups, toggleGroup, toggleTeacher } from '../filter';
 
 interface Props {
   groups: Group[];
+  /** Groupes des classes choisies seulement (règle de sélection). */
   subGroups: SubGroups;
+  /** Groupes de TOUTES les classes, pour les ranger sous leur classe dans la liste. */
+  links: SubGroups;
   teachers: Teacher[];
   selection: Selection;
   onChange: (selection: Selection) => void;
@@ -27,6 +30,12 @@ const SECTION_TITLE = { fontSize: 15, fontWeight: 700, textTransform: 'uppercase
 
 /** Teinte des groupes ajoutés par leur classe sans couleur propre au référentiel. */
 const SUBGROUP_COLOR = 'rgba(22, 46, 174, 0.7)';
+
+/** Groupe rangé sous sa classe : décalé et relié à elle par un filet. */
+const NESTED = { width: 'calc(100% - 16px)', marginLeft: 16, fontWeight: 500 };
+
+/** Sous-titre des groupes communs à plusieurs classes ou sans classe. */
+const SUBSECTION_TITLE = { fontSize: 13, fontWeight: 700, color: '#555' };
 
 const pill = (active: boolean, color: string) => ({
   display: 'block',
@@ -49,16 +58,27 @@ const pill = (active: boolean, color: string) => ({
  * Ex. clic sur « 401 » → 401 et ses groupes s'affichent ; clic sur « 401 grp B » → ce seul groupe
  * est retiré.
  */
-export function FilterSidebar({ groups, subGroups, teachers, selection, onChange }: Props) {
+export function FilterSidebar({ groups, subGroups, links, teachers, selection, onChange }: Props) {
   const { t } = useTranslation(['edt', 'common']);
   const shown = new Set(effectiveGroupIds(selection, subGroups));
   const teacherName = (id: string) => teachers.find((x) => x.id === id)?.displayName ?? id;
 
-  const knownIds = new Set(groups.map((g) => g.id));
-  // Groupes ajoutés par leur classe mais absents du référentiel de l'établissement : listés à part
-  // pour pouvoir les retirer.
-  const extraGroups = [...subGroups.values()].flat().filter((g, i, all) =>
-    !knownIds.has(g.id) && all.findIndex((x) => x.id === g.id) === i && selection.chosen.some((c) => (subGroups.get(c) ?? []).some((x) => x.id === g.id)));
+  // Groupes rangés sous leur classe ; ceux de plusieurs classes ou sans classe, en fin de liste.
+  const nested = nestGroups(groups, links.size > 0 ? links : subGroups);
+
+  const groupPill = (g: Group, nestedUnderClass: boolean) => (
+    <button
+      key={g.id}
+      type="button"
+      aria-pressed={shown.has(g.id)}
+      data-nested={nestedUnderClass ? 'true' : undefined}
+      style={{ ...pill(shown.has(g.id), g.color === undefined ? SUBGROUP_COLOR : groupColor(g.color)), ...(nestedUnderClass ? NESTED : {}) }}
+      onClick={() => onChange(toggleGroup(selection, g.id, subGroups))}
+    >
+      {shown.has(g.id) && <span aria-hidden>✓ </span>}
+      {g.isInCurrentTeacher ? `${g.name} ${t('edt.timetable.group.mine')}` : g.name}
+    </button>
+  );
 
   return (
     <aside className="card p-12" aria-label={t('edt.timetable.filter.title')} style={{ minWidth: 220 }}>
@@ -104,37 +124,26 @@ export function FilterSidebar({ groups, subGroups, teachers, selection, onChange
             {t('edt.utils.deselect.all')}
           </button>
         </div>
-        {groups.map((g) => (
-          <button
-            key={g.id}
-            type="button"
-            aria-pressed={shown.has(g.id)}
-            style={pill(shown.has(g.id), groupColor(g.color))}
-            onClick={() => onChange(toggleGroup(selection, g.id, subGroups))}
-          >
-            {shown.has(g.id) && <span aria-hidden>✓ </span>}
-            {g.isInCurrentTeacher ? `${g.name} ${t('edt.timetable.group.mine')}` : g.name}
-          </button>
+        {nested.classes.map(({ cls, children }) => (
+          <div key={cls.id} data-class-block={cls.id}>
+            {groupPill(cls, false)}
+            {children.map((g) => groupPill(g, true))}
+          </div>
         ))}
+        {nested.shared.length > 0 && (
+          <div className="mt-8">
+            <div role="heading" aria-level={3} style={SUBSECTION_TITLE} className="mb-4">{t('edt.timetable.filter.shared')}</div>
+            {nested.shared.map((g) => groupPill(g, false))}
+          </div>
+        )}
+        {nested.others.length > 0 && (
+          <div className="mt-8">
+            <div role="heading" aria-level={3} style={SUBSECTION_TITLE} className="mb-4">{t('edt.timetable.filter.others')}</div>
+            {nested.others.map((g) => groupPill(g, false))}
+          </div>
+        )}
       </section>
 
-      {extraGroups.length > 0 && (
-        <section className="mt-16">
-          <div role="heading" aria-level={2} style={SECTION_TITLE} className="mb-8">{t('edt.timetable.filter.subgroups')}</div>
-          {extraGroups.map((g) => (
-            <button
-              key={g.id}
-              type="button"
-              aria-pressed={shown.has(g.id)}
-              style={pill(shown.has(g.id), SUBGROUP_COLOR)}
-              onClick={() => onChange(toggleGroup(selection, g.id, subGroups))}
-            >
-              {shown.has(g.id) && <span aria-hidden>✓ </span>}
-              {g.name}
-            </button>
-          ))}
-        </section>
-      )}
     </aside>
   );
 }

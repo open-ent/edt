@@ -6,6 +6,7 @@ import {
   deselectAll,
   effectiveGroupIds,
   EMPTY_SELECTION,
+  nestGroups,
   selectAll,
   SubGroups,
   toggleGroup,
@@ -79,5 +80,33 @@ describe('filtre envoyé au serveur', () => {
       union: true,
       crossDateFilter: false,
     });
+  });
+});
+
+describe('groupes rangés sous leur classe', () => {
+  const g = (id: string, name: string, type_groupe: number): Group => ({ id, name, type_groupe, color: '', isInCurrentTeacher: false });
+  const groups = [g('c1', '4A', 0), g('c2', '4B', 0), g('g1', '4A grp 1', 1), g('g2', 'Latin 4A4B', 1), g('g3', 'Chorale', 1), g('c3', '6A', 0)];
+  const links = new Map([
+    ['c1', [{ id: 'g2', name: 'Latin 4A4B' }, { id: 'g1', name: '4A grp 1' }]],
+    ['c2', [{ id: 'g2', name: 'Latin 4A4B' }]],
+  ]);
+
+  it('place un groupe d’une seule classe sous elle, trié par nom', () => {
+    const n = nestGroups(groups, links);
+    expect(n.classes.map((c) => [c.cls.name, c.children.map((x) => x.name)])).toEqual([['4A', ['4A grp 1']], ['4B', []], ['6A', []]]);
+  });
+  it('met un groupe de plusieurs classes à part, une seule fois', () => {
+    expect(nestGroups(groups, links).shared.map((x) => x.name)).toEqual(['Latin 4A4B']);
+  });
+  it('met un groupe sans classe dans « autres »', () => {
+    expect(nestGroups(groups, links).others.map((x) => x.name)).toEqual(['Chorale']);
+  });
+  it('construit un groupe lié mais absent du référentiel', () => {
+    const n = nestGroups([g('c1', '4A', 0)], new Map([['c1', [{ id: 'x', name: 'Option X' }]]]));
+    expect(n.classes[0].children.map((x) => x.name)).toEqual(['Option X']);
+  });
+  it('sans liens connus, tous les groupes sont « autres »', () => {
+    const n = nestGroups(groups, new Map());
+    expect(n.others.map((x) => x.name)).toEqual(['4A grp 1', 'Latin 4A4B', 'Chorale']);
   });
 });

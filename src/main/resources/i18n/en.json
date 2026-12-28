@@ -289,6 +289,8 @@
   "edt.timetable.filter.title": "Classes / Groups",
   "edt.timetable.filter.teachers": "Teachers",
   "edt.timetable.filter.subgroups": "Groups of the selected classes",
+  "edt.timetable.filter.shared": "Groups shared by several classes",
+  "edt.timetable.filter.others": "Other groups",
   "edt.timetable.filter.remove": "Remove [[0]]",
   "edt.timetable.select.prompt": "Select classes, groups or teachers to display their timetable.",
   "edt.timetable.view.day": "Day",

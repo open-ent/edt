@@ -63,6 +63,49 @@ export const selectAll = (selection: Selection, groups: Group[]): Selection => (
   removed: [],
 });
 
+/** Classes avec leurs groupes, puis groupes communs à plusieurs classes, puis groupes sans classe. */
+export interface NestedGroups {
+  classes: Array<{ cls: Group; children: Group[] }>;
+  shared: Group[];
+  others: Group[];
+}
+
+/**
+ * Range les groupes sous leur classe pour la barre latérale. Un groupe rattaché à UNE classe passe
+ * dessous ; rattaché à plusieurs, il va dans `shared` (une seule pastille, pas de doublon) ; sans
+ * classe, dans `others`. Un groupe lié mais absent du référentiel est construit à partir de son nom.
+ * Ex. classes [4A, 4B], liens 4A → [Latin 4A4B, 4A grp 1], 4B → [Latin 4A4B], groupe libre « Chorale »
+ * → 4A : [4A grp 1] ; shared : [Latin 4A4B] ; others : [Chorale].
+ */
+export function nestGroups(groups: Group[], links: SubGroups): NestedGroups {
+  const byId = new Map(groups.map((g) => [g.id, g]));
+  const classIds = new Set(groups.filter((g) => g.type_groupe === 0).map((g) => g.id));
+  const parents = new Map<string, string[]>();
+  for (const [classId, list] of links) {
+    if (!classIds.has(classId)) continue;
+    for (const g of list) parents.set(g.id, [...(parents.get(g.id) ?? []), classId]);
+  }
+  const named = new Map<string, string>();
+  for (const list of links.values()) for (const g of list) named.set(g.id, g.name);
+  const asGroup = (id: string): Group =>
+    byId.get(id) ?? { id, name: named.get(id) ?? id, type_groupe: 1, color: undefined, isInCurrentTeacher: false };
+  const byName = (a: Group, b: Group) => a.name.localeCompare(b.name, 'fr', { numeric: true });
+
+  const childrenOf = new Map<string, Group[]>();
+  const shared: Group[] = [];
+  for (const [id, classes] of parents) {
+    const group = asGroup(id);
+    if (classes.length > 1) shared.push(group);
+    else childrenOf.set(classes[0], [...(childrenOf.get(classes[0]) ?? []), group]);
+  }
+  const others = groups.filter((g) => g.type_groupe !== 0 && !parents.has(g.id));
+  return {
+    classes: groups.filter((g) => g.type_groupe === 0).map((cls) => ({ cls, children: (childrenOf.get(cls.id) ?? []).sort(byName) })),
+    shared: shared.sort(byName),
+    others,
+  };
+}
+
 /** Aucune classe ni aucun groupe (« Tout désélectionner ») ; les enseignants restent. */
 export const deselectAll = (selection: Selection): Selection => ({ ...selection, chosen: [], removed: [] });
 
