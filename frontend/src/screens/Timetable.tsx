@@ -134,6 +134,14 @@ export function Timetable() {
     placeholderData: (previous) => previous,
   });
   const subGroups = useMemo(() => subGroupsQuery.data ?? new Map(), [subGroupsQuery.data]);
+  // Groupes de toutes les classes, seulement pour ranger la liste de la barre latérale sous leur classe.
+  const allClassIds = useMemo(() => classes.filter((c) => c.type_groupe === 0).map((c) => c.id).sort(), [classes]);
+  const linksQuery = useQuery({
+    queryKey: ['edt', 'subgroups-all', allClassIds],
+    queryFn: () => api.getSubGroups(allClassIds),
+    enabled: composesOwnFilter(ctx.profile) && allClassIds.length > 0,
+  });
+  const links = useMemo(() => linksQuery.data ?? new Map(), [linksQuery.data]);
   const shownGroupIds = useMemo(() => effectiveGroupIds(activeSelection, subGroups), [activeSelection, subGroups]);
   const subjectName = useMemo(() => new Map((matieresQuery.data ?? []).map((m) => [m.id, m.name])), [matieresQuery.data]);
   const slots = slotsQuery.data ?? [];
@@ -266,6 +274,7 @@ export function Timetable() {
         <FilterSidebar
           groups={classes}
           subGroups={subGroups}
+          links={links}
           teachers={teachersQuery.data ?? []}
           selection={selection}
           onChange={setSelection}
