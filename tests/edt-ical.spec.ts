@@ -30,7 +30,7 @@ test('le bouton « Exporter (.ics) » télécharge un fichier iCalendar valide',
   const ctx = await browser.newContext({ storageState: state, acceptDownloads: true });
   const page = await ctx.newPage();
   await page.goto(`${BASE}/edt`, { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('heading', { name: 'Emploi du temps' })).toBeVisible({ timeout: 30000 });
+  await expect(page.getByRole('heading', { name: 'Emploi du temps' }).last()).toBeVisible({ timeout: 30000 });
 
   const [download] = await Promise.all([
     page.waitForEvent('download', { timeout: 30000 }),
