@@ -337,7 +337,7 @@ public class RbsBridgeService {
      */
     public static JsonArray importedOwnBookings(JsonObject course, JsonArray resources, JsonArray bookings) {
         List<String> labels = new ArrayList<>();
-        course.getJsonArray("roomLabels", new JsonArray()).forEach(l -> { if (l != null && !String.valueOf(l).trim().isEmpty()) labels.add(String.valueOf(l).trim().toLowerCase()); });
+        array(course, "roomLabels").forEach(l -> { if (l != null && !String.valueOf(l).trim().isEmpty()) labels.add(String.valueOf(l).trim().toLowerCase()); });
         String start = localDateTime(course.getString(Field.STARTDATE));
         String end = localDateTime(course.getString(Field.ENDDATE));
         JsonArray ids = new JsonArray();
@@ -354,6 +354,16 @@ public class RbsBridgeService {
         return ids;
     }
 
+    /**
+     * Tableau `key` de `o`, vide s'il est absent ou à null : `getJsonArray(key, défaut)` renvoie
+     * null, et non le défaut, quand la clé existe avec la valeur null.
+     * Ex. cours importé {"rbsBookingIds": null} → [].
+     */
+    static JsonArray array(JsonObject o, String key) {
+        JsonArray a = o == null ? null : o.getJsonArray(key);
+        return a == null ? new JsonArray() : a;
+    }
+
     /** « 2026-10-16 08:00:00 » ou « 2026-10-16T08:00:00.000 » → « 2026-10-16T08:00:00 ». */
     private static String localDateTime(String value) {
         if (value == null || value.length() < 19) return null;
@@ -367,18 +377,29 @@ public class RbsBridgeService {
      * suppression. Ex. cours importé sans rbsBookingIds en « Amphithéâtre4 » → [3467].
      */
     public static Future<JsonArray> ownBookingIds(EventBus eb, JsonObject course) {
-        JsonArray linked = course.getJsonArray(Field.RBS_BOOKING_IDS, new JsonArray()).copy();
+        try {
+            return ownBookingIdsOf(eb, course);
+        } catch (RuntimeException e) {
+            // Jamais d'exception vers l'appelant : elle l'empêcherait de répondre à la requête
+            // (suppression de cours restée sans réponse, vu en prod le 17/12/2026).
+            log.error("[RbsBridgeService::ownBookingIds] cours " + course.getString("_id"), e);
+            return Future.failedFuture(e);
+        }
+    }
+
+    private static Future<JsonArray> ownBookingIdsOf(EventBus eb, JsonObject course) {
+        JsonArray linked = array(course, Field.RBS_BOOKING_IDS).copy();
         String start = localDateTime(course.getString(Field.STARTDATE));
         String end = localDateTime(course.getString(Field.ENDDATE));
-        if (course.getJsonArray("roomLabels", new JsonArray()).isEmpty() || start == null || end == null
+        if (array(course, "roomLabels").isEmpty() || start == null || end == null
                 || course.getString("structureId") == null) {
             return Future.succeededFuture(linked);
         }
         return listResourcesForStructure(eb, course.getString("structureId")).compose(list -> {
-            JsonArray resources = list.getJsonArray("resources", new JsonArray());
+            JsonArray resources = array(list, "resources");
             // Seules les ressources portant le nom d'une salle du cours sont interrogées.
             List<String> labels = new ArrayList<>();
-            course.getJsonArray("roomLabels").forEach(l -> { if (l != null) labels.add(String.valueOf(l).trim().toLowerCase()); });
+            array(course, "roomLabels").forEach(l -> { if (l != null) labels.add(String.valueOf(l).trim().toLowerCase()); });
             JsonArray ids = new JsonArray();
             resources.forEach(r -> { if (labels.contains(((JsonObject) r).getString("name", "").trim().toLowerCase())) ids.add(((JsonObject) r).getInteger("id")); });
             if (ids.isEmpty()) return Future.succeededFuture(linked);
