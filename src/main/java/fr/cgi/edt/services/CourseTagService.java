@@ -38,8 +38,9 @@ public interface CourseTagService {
     /**
      * Update a course tag
      * @param courseTagBody course tag object
+     * @param structures    établissements où la modification est permise ; null = tous (administrateur central)
      */
-    Future<JsonObject> updateCourseTag(JsonObject courseTagBody);
+    Future<JsonObject> updateCourseTag(JsonObject courseTagBody, List<String> structures);
 
     /**
      * Update a course tag priority

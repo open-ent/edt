@@ -104,9 +104,9 @@ public class DefaultCourseTagService implements CourseTagService {
     public Future<JsonObject> deleteCourseTag(String structureId, Number id) {
         Promise<JsonObject> promise = Promise.promise();
 
-        String query = "DELETE FROM " + EDT_SCHEMA + ".course_tag WHERE id = " + id + " RETURNING id AS id_deleted";
+        String query = "DELETE FROM " + EDT_SCHEMA + ".course_tag WHERE id = ? AND structure_id = ? RETURNING id AS id_deleted";
 
-        sql.raw(query, SqlResult.validUniqueResultHandler(
+        sql.prepared(query, new JsonArray().add(id).add(structureId), SqlResult.validUniqueResultHandler(
                 FutureHelper.handlerEitherPromise(promise,
                         String.format("[EDT@%s::deleteCourseTag] " +
                                 "Failed to delete course tag for structure %s and tag with id %s", this.getClass().getSimpleName(), structureId, id)
@@ -116,11 +116,12 @@ public class DefaultCourseTagService implements CourseTagService {
     }
 
     @Override
-    public Future<JsonObject> updateCourseTag(JsonObject courseTagBody) {
+    public Future<JsonObject> updateCourseTag(JsonObject courseTagBody, List<String> structures) {
         Promise<JsonObject> promise = Promise.promise();
 
         String query = "UPDATE " + EDT_SCHEMA + ".course_tag SET label = ?, abbreviation = ?," +
-                "is_primary = ?, allow_register = ? WHERE id = ?";
+                "is_primary = ?, allow_register = ? WHERE id = ?" +
+                (structures == null ? "" : " AND structure_id IN " + Sql.listPrepared(structures)) + " RETURNING id";
 
         JsonArray params = new JsonArray()
                 .add(courseTagBody.getString(Field.LABEL))
@@ -128,6 +129,9 @@ public class DefaultCourseTagService implements CourseTagService {
                 .add(courseTagBody.getBoolean(Field.ISPRIMARY, false))
                 .add(courseTagBody.getBoolean(Field.ALLOWREGISTER, true))
                 .add(courseTagBody.getLong(Field.ID));
+        if (structures != null) {
+            structures.forEach(params::add);
+        }
 
         sql.prepared(query, params, SqlResult.validUniqueResultHandler(
                 FutureHelper.handlerEitherPromise(promise,
